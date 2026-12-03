@@ -1,0 +1,11 @@
+# Scanner (python -m backend.qbr)
+opencv-python
+numpy
+pillow
+python-i18n
+pyyaml
+kociemba
+
+# Solve API (python -m backend.main)
+fastapi
+uvicorn

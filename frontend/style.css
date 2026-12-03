@@ -118,13 +118,25 @@ body {
 
 /* Solution Box */
 #moveList {
-    height: 240px;
-    padding: 14px;
+    display: block;
+    min-height: 60px;
+    max-height: 200px;
+    padding: 12px;
+    color: var(--text);
     background: var(--card-bg);
-    border-radius: 14px;
+    border-radius: 10px;
     border: 1px solid var(--card-border);
     overflow-y: auto;
     white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+/* Status messages */
+.status {
+    white-space: pre-wrap;
+    font-size: 0.9rem;
+    opacity: 0.8;
 }
 
 /* Theme Toggle */
@@ -136,28 +148,17 @@ body {
     border-radius: 20px;
     border: 1px solid var(--btn-border);
     background: var(--btn-bg);
+    color: var(--text);
     cursor: pointer;
 }
-
-/* existing CSS unchanged */
 
 textarea {
     width: 100%;
     padding: 10px;
     border-radius: 10px;
-    border: 1px solid rgba(0,0,0,0.15);
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: var(--text);
     resize: none;
     font-family: monospace;
-}
-
-
-#moveList {
-  color: #111;
-  background: rgba(255, 255, 255, 0.85);
-  padding: 12px;
-  border-radius: 10px;
-  font-family: monospace;
-  font-size: 14px;
-  white-space: pre-wrap;
-  min-height: 60px;
 }

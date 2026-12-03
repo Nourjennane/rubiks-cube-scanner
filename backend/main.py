@@ -1,15 +1,48 @@
+# backend/main.py
+# FastAPI solve server. Run from the repo root:
+#   python -m backend.main
+#   (or: uvicorn backend.main:app --port 8000)
+
+from typing import Dict, List, Union
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from typing import Dict, List
 
-from solver import solve_cube
-from cube_validation import is_cube_solvable
+from backend.cube_validation import is_cube_solvable
+from backend.solver import solve_cube
+
+FACE_ORDER = ["U", "R", "F", "D", "L", "B"]
+
+COLOR_TO_FACE = {
+    # full color names
+    "WHITE": "U",
+    "YELLOW": "D",
+    "GREEN": "F",
+    "BLUE": "B",
+    "RED": "R",
+    "ORANGE": "L",
+    # single-letter colors (R and B coincide with the facelet letters below)
+    "W": "U",
+    "Y": "D",
+    "G": "F",
+    "O": "L",
+    # facelet letters
+    "U": "U",
+    "R": "R",
+    "F": "F",
+    "D": "D",
+    "L": "L",
+    "B": "B",
+}
 
 
 class SolveRequest(BaseModel):
-    cube: str
+    # Either a 54-char URFDLB facelet string, or {"U": [9 stickers], "R": [...], ...}
+    cube: Union[str, Dict[str, List[str]]]
+
+
 app = FastAPI()
 
 app.add_middleware(
@@ -24,86 +57,50 @@ app.add_middleware(
 )
 
 
-@app.post("/solve")
-def solve_endpoint(payload: SolveRequest):
-    cube_string = payload.cube
-
-    if len(cube_string) != 54:
-        return JSONResponse(
-            status_code=400,
-            content={"error": "Cube string must have length 54."}
-        )
-
-    if not is_cube_solvable(cube_string):
-        return JSONResponse(
-            status_code=400,
-            content={"error": "Cube is not solvable."}
-        )
-
-    moves = solve_cube(cube_string)
-    return {"moves": moves}
-FACE_ORDER = ["U", "R", "F", "D", "L", "B"]
-
-COLOR_TO_FACE = {
-    # full names
-    "WHITE": "U",
-    "YELLOW": "D",
-    "GREEN": "F",
-    "BLUE": "B",
-    "RED": "R",
-    "ORANGE": "L",
-    # single-letter colors
-    "W": "U",
-    "Y": "D",
-    "G": "F",
-    "B": "B",
-    "R": "R",
-    "O": "L",
-    # already facelets
-    "U": "U",
-    "R": "R",
-    "F": "F",
-    "D": "D",
-    "L": "L",
-    "B": "B",
-}
-
-class CubeRequest(BaseModel):
-    cube: Dict[str, List[str]]
-
-def normalize_cube_to_facelets(cube: Dict[str, List[str]]) -> str:
-    # Require faces U,R,F,D,L,B
-    for f in FACE_ORDER:
-        if f not in cube:
-            raise ValueError(f"Missing face '{f}' in cube payload.")
-        if len(cube[f]) != 9:
-            raise ValueError(f"Face '{f}' must have 9 stickers.")
+def normalize_cube_to_facelets(cube: Union[str, Dict[str, List[str]]]) -> str:
+    """Return a 54-char URFDLB facelet string, or raise ValueError."""
+    if isinstance(cube, str):
+        stickers = list(cube.strip().upper())
+        if len(stickers) != 54:
+            raise ValueError(f"Cube string must have length 54, got {len(stickers)}.")
+    else:
+        stickers = []
+        for f in FACE_ORDER:
+            if f not in cube:
+                raise ValueError(f"Missing face '{f}' in cube payload.")
+            if len(cube[f]) != 9:
+                raise ValueError(f"Face '{f}' must have 9 stickers.")
+            stickers.extend(cube[f])
 
     out = []
-    for f in FACE_ORDER:
-        for s in cube[f]:
-            key = str(s).strip().upper()
-            if key not in COLOR_TO_FACE:
-                raise ValueError(f"Unknown sticker value: {s}")
-            out.append(COLOR_TO_FACE[key])
+    for s in stickers:
+        key = str(s).strip().upper()
+        if key not in COLOR_TO_FACE:
+            raise ValueError(f"Unknown sticker value: {s}")
+        out.append(COLOR_TO_FACE[key])
 
     facelets = "".join(out)
 
-    # quick count check
     for ch in "URFDLB":
-        if facelets.count(ch) != 9:
-            raise ValueError(
-                f"Bad counts: {ch} appears {facelets.count(ch)} times (must be 9)."
-            )
+        n = facelets.count(ch)
+        if n != 9:
+            raise ValueError(f"Bad counts: {ch} appears {n} times (must be 9).")
 
     return facelets
 
+
 @app.post("/solve")
-def solve(req: CubeRequest):
+def solve(req: SolveRequest):
     try:
-        cube_string = normalize_cube_to_facelets(req.cube)  # ALWAYS URFDLB
-        is_cube_solvable(cube_string)
+        cube_string = normalize_cube_to_facelets(req.cube)
+        is_cube_solvable(cube_string)  # raises ValueError with the reason
         moves = solve_cube(cube_string)
         return {"moves": moves}
-    except Exception as e:
+    except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)

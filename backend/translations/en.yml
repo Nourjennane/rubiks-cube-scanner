@@ -1,1 +1,43 @@
-language: EN
+en:
+  language: Language
+  scannedSides: "Scanned sides: %{num}/6"
+  startingPosition: "Starting position: front face = green, top face = white"
+  moves: "Moves: %{moves}"
+  solution: "Solution: %{algorithm}"
+  calibratedSuccessfully: Calibrated successfully
+  quitCalibrateMode: "Press %{keyValue} to quit calibrate mode"
+  currentCalibratingSide:
+    green: "Place the GREEN side in front of the camera and press SPACE"
+    red: "Place the RED side in front of the camera and press SPACE"
+    blue: "Place the BLUE side in front of the camera and press SPACE"
+    orange: "Place the ORANGE side in front of the camera and press SPACE"
+    white: "Place the WHITE side in front of the camera and press SPACE"
+    yellow: "Place the YELLOW side in front of the camera and press SPACE"
+  green: Green
+  red: Red
+  blue: Blue
+  orange: Orange
+  white: White
+  yellow: Yellow
+  errors:
+    incorrectlyScanned: "Cube was not scanned correctly (need 6 faces with 9 of each color). Please try again."
+    alreadySolved: "Cube is already solved."
+  solveManual:
+    "U": "Turn the top layer to the left"
+    "U'": "Turn the top layer to the right"
+    "U2": "Turn the top layer two times"
+    "D": "Turn the bottom layer to the right"
+    "D'": "Turn the bottom layer to the left"
+    "D2": "Turn the bottom layer two times"
+    "R": "Turn the right layer up"
+    "R'": "Turn the right layer down"
+    "R2": "Turn the right layer two times"
+    "L": "Turn the left layer down"
+    "L'": "Turn the left layer up"
+    "L2": "Turn the left layer two times"
+    "F": "Turn the front layer clockwise"
+    "F'": "Turn the front layer counter-clockwise"
+    "F2": "Turn the front layer two times"
+    "B": "Turn the back layer counter-clockwise (as seen from the front)"
+    "B'": "Turn the back layer clockwise (as seen from the front)"
+    "B2": "Turn the back layer two times"
