@@ -11,58 +11,56 @@ The goal is not just to solve the cube — but to build a **robust, modular, and
 ## 🚀 What this project does
 
 ✅ Scans a real Rubik’s Cube using a camera  
-🎨 Detects sticker colors using HSV color processing  
+🎨 Classifies sticker colors by nearest match to a (calibratable) color palette, with frame-to-frame voting for stability  
 🧠 Reconstructs the full cube state from scanned faces  
 🔍 Validates physical solvability (edges, corners, parity)  
-🧮 Computes a valid solving sequence  
+🧮 Computes a solving sequence (Kociemba two-phase algorithm)  
 🧊 Animates the solution on a 3D cube in the browser  
 
 ---
 
 ## 🏗️ System architecture
 
-The project is split into **two clearly separated layers**.
+The project has **three pieces**.
 
-### 🐍 Backend (Python)
+### 📷 Scanner (Python, command line) — `backend/qbr.py`
 
-Handles all computation and reasoning:
-- Camera access and video frame capture  
--  Color detection and normalization  
--  Face and cube reconstruction  
--  Physical cube validation  
--  Solving algorithm computation  
+- Opens the webcam and detects the 3×3 sticker grid (OpenCV contours)
+- Classifies each sticker to the closest palette color (press `c` to calibrate the palette to your cube and lighting)
+- Builds the 54-character cube string, solves it with Kociemba, and prints:
+  - the **solution**, and
+  - the **reversed solution** (the scramble that produces your cube), which you paste into the web UI
 
-### 🌐 Frontend (Web)
+### 🧮 Solve API (Python, FastAPI) — `backend/main.py`
 
-Handles visualization and user interaction:
-- 🧊 Interactive 3D Rubik’s Cube  
-- ▶️ Step-by-step solution playback  
-- ⏮️⏭️ Manual step navigation  
-- 🔄 Reset and replay controls  
+- `POST /solve` with `{"cube": "<54-char URFDLB string>"}` (or `{"cube": {"U": [...9], "R": [...], ...}}` with letters or color names)
+- Checks the cube is physically valid, then returns `{"moves": [...]}` or a `400` with the reason
 
-This separation keeps the system **clean, testable, and extensible**.
+### 🌐 Frontend (Web) — `frontend/`
+
+- 🧊 Interactive 3D Rubik’s Cube (Twisty Player)
+- 🔀 Random scramble, solved through the API
+- 📋 Paste a move sequence (e.g. the scanner’s reversed solution) to see that cube and its solution
+- ▶️ Full playback, ⏮️⏭️ step-by-step navigation, restart and reset
 
 ---
 
 ## 🔁 Processing pipeline
 
 ```
-Camera input
+Camera input                     (backend/video.py)
     ↓
-Color detection (HSV)
+Sticker color classification     (backend/color_processing.py)
     ↓
-Face reconstruction
+Face + cube state reconstruction (backend/video.py, backend/qbr.py)
     ↓
-Cube state reconstruction
-    ↓
-Physical validation
-    ↓
-Solution computation
-    ↓
-3D visualization
+Solution computation (Kociemba)  (backend/qbr.py)
+    ↓  copy the printed "reversed solution"
+3D visualization                 (frontend/, paste into "Paste move sequence")
 ```
 
-Each stage is independent, making debugging and future improvements straightforward.
+The web UI's own scrambles go through the API instead:
+`frontend → POST /solve → physical validation → Kociemba → frontend`.
 
 ---
 
@@ -70,40 +68,42 @@ Each stage is independent, making debugging and future improvements straightforw
 
 ### Backend
 - Python 3  
--  OpenCV  
-- NumPy  
-- Custom cube validation & solving logic  
+- OpenCV, NumPy, Pillow  
+- `kociemba` (solver), FastAPI + Uvicorn (API), python-i18n (scanner UI text)  
+- Custom cube validation logic  
 
 ### Frontend
-- HTML  
--  CSS  
--  JavaScript  
-- Twisty Player (3D cube visualization)  
+- HTML, CSS, JavaScript  
+- Twisty Player from cubing.js (3D cube visualization)  
+- cube.js (cube state model)  
+
+Both frontend libraries are loaded from CDNs, so no build step is needed.
 
 ---
 
 ## 📁 Project structure
 
 ```
-RubiksBackend/
+rubiks-cube-scanner/
 ├── backend/
-│   ├── main.py              # Backend entry point
-│   ├── scanner.py           # Camera scanning logic
-│   ├── video.py             # Video capture utilities
-│   ├── color_processing.py  # HSV color detection
-│   ├── cube_format.py       # Cube data formatting
-│   ├── cube_validation.py   # Physical feasibility checks
-│   ├── solver.py            # Solving algorithm
-│   ├── reorder.py           # Face reordering logic
-│   ├── solver_hsv.py        # Experimental solver variant
-│   └── scan_state.py        # Scan state handling
+│   ├── qbr.py               # Scanner entry point (webcam → cube string → solution)
+│   ├── video.py             # Webcam UI, sticker detection, face capture, calibration
+│   ├── color_processing.py  # Sticker color averaging + nearest-palette matching
+│   ├── constants.py         # Palette, UI sizes, key bindings, error codes
+│   ├── config.py            # Runtime settings
+│   ├── helpers.py           # Locale helper
+│   ├── translations/en.yml  # Scanner UI text
+│   ├── main.py              # Solve API entry point (FastAPI)
+│   ├── solver.py            # Kociemba wrapper
+│   ├── cube_validation.py   # Physical feasibility checks (orientation, parity)
+│   └── fix_cube.py          # Standalone tool: search orientations/face rotations for a valid scan
 │
 ├── frontend/
 │   ├── index.html           # Web interface
 │   ├── app.js               # Frontend logic
-│   ├── style.css            # Styling
-│   └── libs/                # 3D visualization libraries
+│   └── style.css            # Styling
 │
+├── requirements.txt
 └── README.md
 ```
 
@@ -111,20 +111,49 @@ RubiksBackend/
 
 ## ▶️ Running the project locally
 
-### 🐍 Backend
+Install the Python dependencies (from the project root):
+```
+pip install -r requirements.txt
+```
+
+### 📷 Scanner
 
 From the project root:
 ```
-cd backend
-python main.py
+python -m backend.qbr
 ```
 
-This starts the backend responsible for scanning and solving.
+Show each face to the camera and press `SPACE` to capture it (`c` toggles calibrate mode, `ESC` quits).
+Scan the four side faces (green, red, blue, orange) with **white on top**, then the white face with **blue on top** and the yellow face with **green on top** (the standard Kociemba face orientation).
+If a face is captured rotated, the scanner tries all face rotations before giving up.
+When all 6 faces are captured, the solution and the reversed solution are printed.
+
+### 🧮 Solve API
+
+From the project root:
+```
+python -m backend.main
+```
+
+This serves the API on `http://127.0.0.1:8000`.
 
 ### 🌐 Frontend
 
-Open `frontend/index.html` directly in your browser  
-(or serve it with a local HTTP server).
+Serve the `frontend/` folder on port **5500** (the API only accepts requests from that origin), e.g.:
+```
+python -m http.server 5500 -d frontend
+```
+or VS Code Live Server, then open `http://127.0.0.1:5500`.
+
+Paste the scanner's reversed solution into **Paste move sequence** and press **📦 Solve Pasted Moves**.
+
+### 🛠️ Debugging a bad scan
+
+```
+python -m backend.fix_cube <54_CHAR_URFDLB_STRING>
+```
+
+This tries all 24 cube orientations and every face rotation, and explains why the scan is invalid if nothing works.
 
 ---
 

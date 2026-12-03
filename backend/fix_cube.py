@@ -107,15 +107,18 @@ def rot_z(c: str) -> str:
 def all_24_orientations(c: str) -> List[str]:
     if len(c) != 54:
         return []
+    # BFS in a deterministic order; the unrotated cube is always first.
     seen = {c}
+    order = [c]
     q = [c]
     while q:
         cur = q.pop(0)
         for nxt in (rot_x(cur), rot_y(cur), rot_z(cur)):
             if nxt not in seen:
                 seen.add(nxt)
+                order.append(nxt)
                 q.append(nxt)
-    return list(seen)  # should be 24
+    return order  # up to 24 (fewer if the cube has symmetries)
 
 
 # ----------------------------
@@ -400,10 +403,16 @@ def remap_urfdlb_by_center_colors(cube: str) -> str:
         return "".join(centers[c] for c in cube)
     except KeyError as e:
         raise ValueError(f"Unknown sticker color {e} in cube string")
+
+
 # ----------------------------
 # Public API: fix_cube(raw)
 # ----------------------------
 def fix_cube(raw: str) -> str:
+    """
+    Return a physically valid, Kociemba-ready URFDLB string for `raw`
+    (unchanged if `raw` is already valid), or raise ValueError with diagnostics.
+    """
     raw = raw.strip()
 
     # quick sanity
@@ -420,7 +429,7 @@ def fix_cube(raw: str) -> str:
     for c in all_24_orientations(raw):
         diag = validate_cube(c)
         if diag.ok:
-            return c
+            return remap_urfdlb_by_center_colors(c)
         if best is None or diag.score() < best[1].score():
             best = (c, diag)
 
@@ -431,7 +440,7 @@ def fix_cube(raw: str) -> str:
         for c in all_24_orientations(rotated):
             diag = validate_cube(c)
             if diag.ok:
-                return c
+                return remap_urfdlb_by_center_colors(c)
             if best2 is None or diag.score() < best2[1].score():
                 best2 = (c, diag)
 

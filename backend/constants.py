@@ -20,6 +20,16 @@ CUBE_PALETTE = {
     'L': (0, 165, 255),     # orange
 }
 
+# Color names used in calibrate mode -> facelet letter (the CUBE_PALETTE keys)
+COLOR_NAME_TO_FACE = {
+    'white':  'U',
+    'yellow': 'D',
+    'green':  'F',
+    'blue':   'B',
+    'red':    'R',
+    'orange': 'L',
+}
+
 # Locales supported by UI
 LOCALES = {
     "en": "EN"

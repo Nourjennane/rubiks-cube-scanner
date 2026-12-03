@@ -11,9 +11,8 @@ from PIL import ImageFont, ImageDraw, Image
 import numpy as np
 from backend.constants import (
     COLOR_PLACEHOLDER,
+    COLOR_NAME_TO_FACE,
     LOCALES,
-    ROOT_DIR,
-    CUBE_PALETTE,
     MINI_STICKER_AREA_TILE_SIZE,
     MINI_STICKER_AREA_TILE_GAP,
     MINI_STICKER_AREA_OFFSET,
@@ -27,13 +26,7 @@ from backend.constants import (
     E_INCORRECTLY_SCANNED,
     E_ALREADY_SOLVED
 )
-# ============================================================
-# ✅ FACE ORIENTATION NORMALIZATION (ROTATIONS ONLY)
-# ============================================================
-# ============================================================
-# ✅ DETECTED COLOR NAME -> REAL CUBE COLOR NAME
-# (based on what you observed on centers)
-# ============================================================
+
 
 class Webcam:
 
@@ -339,7 +332,9 @@ class Webcam:
 
     def get_text_size(self, text, size=TEXT_SIZE):
         """Get text size based on the default freetype2 loaded font."""
-        return self.get_font(size).getsize(text)
+        # FreeTypeFont.getsize was removed in Pillow 10; use getbbox instead.
+        left, top, right, bottom = self.get_font(size).getbbox(text)
+        return right - left, bottom - top
 
     def draw_scanned_sides(self):
         """Display how many sides are scanned by the user."""
@@ -353,7 +348,7 @@ class Webcam:
         if self.done_calibrating:
             messages = [
                 i18n.t('calibratedSuccessfully'),
-                i18n.t('quitCalibrateMode', keyValue=CALIBRATE_MODE_KEY),
+                i18n.t('quitCalibrateMode', keyValue=chr(CALIBRATE_MODE_KEY)),
             ]
             for index, text in enumerate(messages):
                 _, textsize_height = self.get_text_size(text, font_size)
@@ -456,20 +451,11 @@ class Webcam:
     def get_result_notation(self):
         """
         Build a Kociemba-compatible cube string in URFDLB order.
-        Assumes result_state keys are already U R F D L B.
+        result_state is keyed by the facelet letter of each face's center
+        (the palette's keys), and each sticker is classified to a letter too.
         """
 
         FACE_ORDER = ['U', 'R', 'F', 'D', 'L', 'B']
-
-        # Map center colors → face letters
-        COLOR_TO_FACE = {
-            'white':  'U',
-            'yellow': 'D',
-            'green':  'F',
-            'blue':   'B',
-            'red':    'R',
-            'orange': 'L'
-        }
 
         cube_string = ""
 
@@ -536,8 +522,13 @@ class Webcam:
                     self.current_color_to_calibrate_index += 1
                     self.done_calibrating = self.current_color_to_calibrate_index == len(self.colors_to_calibrate)
                     if self.done_calibrating:
-                        color_detector.set_cube_color_pallete(self.calibrated_colors)
-                        config.set_setting(CUBE_PALETTE, color_detector.cube_color_palette)
+                        # The palette must stay keyed by facelet letters (U/R/F/D/L/B):
+                        # result_state and get_result_notation() rely on that.
+                        color_detector.set_cube_color_pallete({
+                            COLOR_NAME_TO_FACE[name]: bgr
+                            for name, bgr in self.calibrated_colors.items()
+                        })
+                        config.set_setting('cube_palette', color_detector.cube_color_palette)
 
             if self.calibrate_mode:
                 self.draw_current_color_to_calibrate()

@@ -35,28 +35,28 @@
 
             <button id="scrambleBtn" class="glass-btn">🔀 Scramble</button>
             <button id="playBtn"     class="glass-btn">▶️ Play Animation</button>
-            <button id="resetBtn"    class="glass-btn">🔄 Reset Scanned Cube</button>
-            <button id="resetVirtualBtn" class="glass-btn">♻️ Reset Virtual Cube</button>
-            <button id="solveVirtualBtn" class="glass-btn">🧠 Solve Virtual Cube</button>
-            <button id="solveExternalBtn" class="glass-btn">📦 Solve Pasted / Scanned Cube</button>
+            <button id="resetBtn"    class="glass-btn">🔄 Restart Solution</button>
+            <button id="resetVirtualBtn" class="glass-btn">♻️ Reset to Solved</button>
+            <button id="solveVirtualBtn" class="glass-btn">🧠 Solve with Backend</button>
+            <button id="solveExternalBtn" class="glass-btn">📦 Solve Pasted Moves</button>
 
-            <!-- ✅ NEW: STEP CONTROLS -->
+            <!-- Step controls -->
             <button id="prevStepBtn" class="glass-btn">⏮️ Back</button>
             <button id="nextStepBtn" class="glass-btn">⏭️ Forward</button>
             <div id="stepLabel" style="margin-top: 6px; font-weight: 600;"></div>
+            <div id="status" class="status"></div>
 
             <hr />
 
-            <!-- Cube string input -->
-            <h3>Paste cube string (URFDLB)</h3>
+            <!-- Move sequence input (e.g. the "reversed solution" printed by the scanner) -->
+            <h3>Paste move sequence</h3>
             <textarea
-                id="cubeStringInput"
+                id="movesInput"
                 rows="3"
-                placeholder="54 characters (URFDLB order)">
-            </textarea>
+                placeholder="e.g. R U R' U' — the reversed solution printed by the scanner"></textarea>
 
-            <button id="displayStringBtn" class="glass-btn">
-                👁️ Display Cube String
+            <button id="loadMovesBtn" class="glass-btn">
+                👁️ Show Cube From Moves
             </button>
 
             <h3>Solution moves:</h3>

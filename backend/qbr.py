@@ -3,16 +3,13 @@
 
 import sys
 import argparse
+import itertools
 import os
 import i18n
 import kociemba
 
-from backend.fix_cube import fix_cube
 from backend.video import webcam
-from backend.config import config
 from backend.constants import ROOT_DIR, E_INCORRECTLY_SCANNED, E_ALREADY_SOLVED
-import itertools
-import kociemba
 
 def reverse_algorithm(alg: str) -> str:
     moves = alg.strip().split()
@@ -92,7 +89,7 @@ locale = 'en'
 
 i18n.load_path.append(os.path.join(ROOT_DIR, 'translations'))
 i18n.set('filename_format', '{locale}.{format}')
-i18n.set('file_format', 'json')
+i18n.set('file_format', 'yml')
 i18n.set('locale', locale)
 i18n.set('fallback', 'en')
 
@@ -147,6 +144,10 @@ class Qbr:
                 print(f"{i}. {i18n.t(f'solveManual.{m}')}" )
 
     def print_E_and_exit(self, code):
+        if code == E_INCORRECTLY_SCANNED:
+            print(i18n.t('errors.incorrectlyScanned'))
+        elif code == E_ALREADY_SOLVED:
+            print(i18n.t('errors.alreadySolved'))
         sys.exit(code)
 
 # ---------------- ENTRY ----------------
