@@ -14,9 +14,59 @@ const movesInput       = document.getElementById("movesInput");
 const loadMovesBtn     = document.getElementById("loadMovesBtn");
 const moveList         = document.getElementById("moveList");
 const themeToggle      = document.getElementById("themeToggle");
+const scanBtn          = document.getElementById("scanBtn");
+const manualColorsBtn  = document.getElementById("manualColorsBtn");
 
-// ---------------- CONFIG ----------------
-const BACKEND_SOLVE_URL = "http://127.0.0.1:8000/solve";
+// ---------------- SOLVER (runs in a Web Worker, no server needed) ----------------
+const solver = (() => {
+  const pending = new Map();
+  let nextId = 1;
+  let ready = false;
+  let failed = null;
+  let worker = null;
+
+  try {
+    worker = new Worker("solver-worker.js");
+  } catch (e) {
+    failed = "This browser can't run the solver (Web Workers unavailable).";
+  }
+
+  if (worker) {
+    worker.onmessage = (event) => {
+      const msg = event.data || {};
+      if (msg.type === "ready") {
+        ready = true;
+        if (statusLine.dataset.preparing === "1") {
+          statusLine.dataset.preparing = "";
+          log("✅ Solver ready — scan your cube or press Scramble.");
+        }
+        return;
+      }
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id);
+      msg.error ? p.reject(new Error(msg.error)) : p.resolve(msg.moves);
+    };
+    worker.onerror = (event) => {
+      failed = "The solver failed to load" + (event.message ? `: ${event.message}` : ".");
+      pending.forEach(p => p.reject(new Error(failed)));
+      pending.clear();
+      log("❌ " + failed);
+    };
+  }
+
+  return {
+    isReady: () => ready,
+    solve(facelets) {
+      if (failed) return Promise.reject(new Error(failed));
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        pending.set(id, { resolve, reject });
+        worker.postMessage({ id, facelets });
+      });
+    },
+  };
+})();
 
 // ---------------- STATE ----------------
 let scrambleAlg     = "";  // moves that produced the cube currently shown
@@ -134,56 +184,73 @@ resetVirtualBtn.onclick = () => {
   log("Cube reset to solved.");
 };
 
-// ---------------- SOLVE (BACKEND) ----------------
-solveVirtualBtn.onclick = async () => {
-  if (!scrambleAlg) {
-    log("❌ Nothing to solve — scramble or paste moves first.");
-    return;
-  }
-
-  // 54-char URFDLB facelet string for the current cube
-  const cube = new Cube();
-  cube.move(scrambleAlg);
-  const cubeString = cube.asString();
-
-  let res, data;
-  try {
-    res = await fetch(BACKEND_SOLVE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cube: cubeString })
-    });
-    data = await res.json();
-  } catch (e) {
-    console.error(e);
-    log("❌ Could not reach the solver backend at " + BACKEND_SOLVE_URL);
-    return;
-  }
-
-  if (!res.ok) {
-    log("❌ Solve failed: " + (data.error || res.status));
-    return;
-  }
-  if (!Array.isArray(data.moves)) {
-    log("❌ Invalid solver response.");
-    return;
-  }
-
-  solutionMoves = data.moves;
-  solutionAlg = solutionMoves.join(" ");
+// ---------------- SOLVE ----------------
+// Show `setupAlg` as the starting cube with `moves` queued as its solution.
+function applySolution(setupAlg, moves) {
+  solutionMoves = moves;
+  solutionAlg = moves.join(" ");
   stepIndex = 0;
   showSolution();
 
-  // Scrambled cube at step 0, full solution queued for ▶ Play
-  enterStepModeFromSetupAlg(scrambleAlg);
+  enterStepModeFromSetupAlg(setupAlg);
   twisty.setAttribute("alg", solutionAlg);
   twisty.jumpToStart?.();
-
   updateStepLabel();
-  log(solutionMoves.length
-    ? "✅ Solved — press ▶ Play or step with ⏮️ / ⏭️."
-    : "✅ Cube is already solved.");
+}
+
+let solveToken = 0; // ignore results of superseded solves
+
+async function solveAndShow(facelets, setupAlg, doneMessage) {
+  const token = ++solveToken;
+  log(solver.isReady() ? "🧠 Solving…" : "🧠 Preparing the solver (first time takes a second)…");
+  let moves;
+  try {
+    moves = await solver.solve(facelets);
+  } catch (e) {
+    if (token === solveToken) log("❌ " + e.message);
+    return false;
+  }
+  if (token !== solveToken) return false;
+
+  applySolution(setupAlg === null ? CubeLogic.invertAlg(moves.join(" ")) : setupAlg, moves);
+  log(moves.length
+    ? `${doneMessage} ${moves.length} moves — press ▶ Play or step with ⏮️ / ⏭️.`
+    : "✅ This cube is already solved!");
+  return true;
+}
+
+solveVirtualBtn.onclick = () => {
+  if (!scrambleAlg) {
+    log("❌ Nothing to solve — scan your cube, scramble, or paste moves first.");
+    return;
+  }
+  const cube = new Cube();
+  cube.move(scrambleAlg);
+  solveAndShow(cube.asString(), scrambleAlg, "✅ Solved in");
 };
+
+// ---------------- LOAD A SCANNED / ENTERED CUBE ----------------
+// `facelets` is a 54-char URFDLB string (white on top, green in front).
+async function loadFacelets(facelets) {
+  const check = CubeLogic.validateFacelets(facelets);
+  if (!check.ok) {
+    log("❌ " + check.error);
+    return false;
+  }
+  clearSolution();
+  const ok = await solveAndShow(facelets, null, "✅ Cube loaded. Solution:");
+  if (ok) {
+    // The scramble that produces this cube (same format the text box accepts).
+    scrambleAlg = CubeLogic.invertAlg(solutionAlg);
+    movesInput.value = scrambleAlg;
+  }
+  return ok;
+}
+
+window.cubeApp = { loadFacelets };
+
+scanBtn.onclick = () => window.cubeScanner.open();
+manualColorsBtn.onclick = () => window.cubeScanner.openManual();
 
 // ---------------- SOLVE (PASTED MOVES) ----------------
 // The pasted moves are the scramble (e.g. the "reversed solution" printed by
@@ -258,6 +325,12 @@ resetBtn.onclick = () => {
   updateStepLabel();
   log("Back to the start of the solution.");
 };
+
+// ---------------- STARTUP ----------------
+if (!solver.isReady()) {
+  statusLine.dataset.preparing = "1";
+  log("⏳ Preparing the solver…");
+}
 
 // ---------------- THEME ----------------
 themeToggle.onclick = () => {

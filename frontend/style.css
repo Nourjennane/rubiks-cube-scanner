@@ -162,3 +162,313 @@ textarea {
     resize: none;
     font-family: monospace;
 }
+
+/* ----------------------------------------------------------
+   Utilities
+---------------------------------------------------------- */
+[hidden] {
+    display: none !important;
+}
+
+.primary-btn {
+    background: #0a84ff;
+    border-color: #0a84ff;
+    color: #fff;
+    font-weight: 600;
+}
+
+.primary-btn:hover {
+    background: #0070e0;
+}
+
+.glass-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #0a84ff;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+/* ----------------------------------------------------------
+   Scanner overlay
+---------------------------------------------------------- */
+.scanner-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.scanner-card {
+    width: min(520px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--bg);
+}
+
+.scanner-card:hover {
+    transform: none;
+}
+
+.scanner-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.scanner-header h2 {
+    font-size: 1.3rem;
+}
+
+.icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: var(--text);
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.scan-instruction {
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.scan-how,
+.scan-hint {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.chip {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin: 0 4px 0 2px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    vertical-align: -2px;
+}
+
+.scan-view {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    align-self: center;
+}
+
+.scan-view canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 16px;
+    background: #111;
+}
+
+.scan-view canvas.flash {
+    animation: scan-flash 0.35s ease;
+}
+
+@keyframes scan-flash {
+    from { filter: brightness(1.8); }
+    to   { filter: brightness(1); }
+}
+
+/* the <video> only feeds the canvas; keep it in the DOM (iOS needs that) but invisible */
+.scan-video {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.scan-camera-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    border-radius: 16px;
+    background: rgba(20, 20, 22, 0.92);
+    color: #f5f5f7;
+}
+
+.scan-faces {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+}
+
+.scan-thumb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background: var(--btn-bg);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.62rem;
+}
+
+.scan-thumb.current {
+    border-color: #0a84ff;
+}
+
+.thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    width: 100%;
+    max-width: 48px;
+    aspect-ratio: 1;
+}
+
+.thumb-grid span {
+    border-radius: 2px;
+    border: 1px dashed var(--btn-border);
+}
+
+.scan-thumb.done .thumb-grid span {
+    border-style: solid;
+}
+
+.thumb-label .chip {
+    width: 9px;
+    height: 9px;
+    margin: 0 2px 0 0;
+}
+
+/* Review / manual net */
+.scan-review {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.net {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+    max-width: 440px;
+    align-self: center;
+}
+
+.net-face {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+}
+
+.net-sticker {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    padding: 0;
+}
+
+.net-sticker.center {
+    cursor: default;
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+
+.scan-review-msg {
+    font-size: 0.95rem;
+}
+
+.scan-review-msg.bad {
+    color: #e5484d;
+}
+
+.scan-review-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.scan-review-actions .glass-btn {
+    flex: 1 1 180px;
+}
+
+@media (hover: none) {
+    .kbd-hint {
+        display: none;
+    }
+}
+
+/* ----------------------------------------------------------
+   Small screens (phones)
+---------------------------------------------------------- */
+@media (max-width: 760px) {
+    body {
+        padding: 0 16px 40px;
+    }
+
+    .title {
+        font-size: 1.8rem;
+        margin-top: 64px;
+        text-align: center;
+    }
+
+    .container {
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        width: 100%;
+    }
+
+    .cube-card {
+        width: min(360px, 100%);
+        height: auto;
+        aspect-ratio: 1;
+        padding: 12px;
+    }
+
+    .controls {
+        width: min(360px, 100%);
+    }
+
+    .theme-toggle {
+        top: 14px;
+        right: 16px;
+    }
+
+    .scanner-overlay {
+        padding: 0;
+    }
+
+    .scanner-card {
+        min-height: 100%;
+        border-radius: 0;
+    }
+}

@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rubik's Cube Solver</title>
+    <meta name="description" content="Scan your Rubik's Cube with your camera and get a step-by-step 3D solution, right in the browser." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='5' fill='%23111'/%3E%3Crect x='2' y='2' width='8' height='8' rx='1.5' fill='%23d62828'/%3E%3Crect x='11' y='2' width='8' height='8' rx='1.5' fill='%23fff'/%3E%3Crect x='20' y='2' width='8' height='8' rx='1.5' fill='%231fa34a'/%3E%3Crect x='2' y='11' width='8' height='8' rx='1.5' fill='%23ffd500'/%3E%3Crect x='11' y='11' width='8' height='8' rx='1.5' fill='%231e5bd8'/%3E%3Crect x='20' y='11' width='8' height='8' rx='1.5' fill='%23ff7b00'/%3E%3Crect x='2' y='20' width='8' height='8' rx='1.5' fill='%23fff'/%3E%3Crect x='11' y='20' width='8' height='8' rx='1.5' fill='%231fa34a'/%3E%3Crect x='20' y='20' width='8' height='8' rx='1.5' fill='%23d62828'/%3E%3C/svg%3E" />
 
     <!-- Twisty Player (WORKING VERSION – DO NOT TOUCH) -->
     <script src="https://cdn.cubing.net/v0/js/cubing/twisty" type="module"></script>
@@ -33,27 +35,30 @@
         <div class="controls glass-card">
             <h2 class="controls-title">Controls</h2>
 
+            <button id="scanBtn" class="glass-btn primary-btn">📷 Scan My Cube</button>
+            <button id="manualColorsBtn" class="glass-btn">✏️ Enter Colors Manually</button>
+
             <button id="scrambleBtn" class="glass-btn">🔀 Scramble</button>
             <button id="playBtn"     class="glass-btn">▶️ Play Animation</button>
             <button id="resetBtn"    class="glass-btn">🔄 Restart Solution</button>
             <button id="resetVirtualBtn" class="glass-btn">♻️ Reset to Solved</button>
-            <button id="solveVirtualBtn" class="glass-btn">🧠 Solve with Backend</button>
+            <button id="solveVirtualBtn" class="glass-btn">🧠 Solve</button>
             <button id="solveExternalBtn" class="glass-btn">📦 Solve Pasted Moves</button>
 
             <!-- Step controls -->
             <button id="prevStepBtn" class="glass-btn">⏮️ Back</button>
             <button id="nextStepBtn" class="glass-btn">⏭️ Forward</button>
             <div id="stepLabel" style="margin-top: 6px; font-weight: 600;"></div>
-            <div id="status" class="status"></div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
 
             <hr />
 
-            <!-- Move sequence input (e.g. the "reversed solution" printed by the scanner) -->
-            <h3>Paste move sequence</h3>
+            <!-- Move sequence input (filled in automatically after a scan) -->
+            <h3>Move sequence</h3>
             <textarea
                 id="movesInput"
                 rows="3"
-                placeholder="e.g. R U R' U' — the reversed solution printed by the scanner"></textarea>
+                placeholder="e.g. R U R' U' — moves that scramble a solved cube (filled in automatically after a scan)"></textarea>
 
             <button id="loadMovesBtn" class="glass-btn">
                 👁️ Show Cube From Moves
@@ -64,11 +69,53 @@
         </div>
     </div>
 
-    <!-- Cube.js -->
-    <script src="https://cdn.jsdelivr.net/npm/cubejs/lib/cube.min.js"></script>
+    <!-- Camera scanner -->
+    <div id="scanner" class="scanner-overlay" hidden>
+        <div class="scanner-card glass-card" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
+            <div class="scanner-header">
+                <h2 id="scannerTitle">Scan your cube</h2>
+                <button id="scanCloseBtn" class="icon-btn" type="button" aria-label="Close scanner">✕</button>
+            </div>
+
+            <p id="scanInstruction" class="scan-instruction"></p>
+            <p id="scanHow" class="scan-how"></p>
+
+            <div id="scanCameraView" class="scan-view">
+                <canvas id="scanCanvas" width="480" height="480" aria-label="Camera view with a 3 by 3 guide"></canvas>
+                <div id="scanCameraMsg" class="scan-camera-msg" hidden>
+                    <p id="scanCameraMsgText"></p>
+                    <button id="scanRetryCameraBtn" class="glass-btn" type="button">🔁 Try again</button>
+                    <button id="scanMsgManualBtn" class="glass-btn" type="button">✏️ Enter colors manually</button>
+                </div>
+            </div>
+
+            <button id="captureBtn" class="glass-btn primary-btn" type="button" disabled>📸 Capture face<span class="kbd-hint"> (Space)</span></button>
+
+            <div id="scanReview" class="scan-review" hidden>
+                <div id="scanNet" class="net" aria-label="Cube net"></div>
+                <p id="scanReviewMsg" class="scan-review-msg"></p>
+                <div class="scan-review-actions">
+                    <button id="scanUseBtn" class="glass-btn primary-btn" type="button">✅ Use this cube</button>
+                    <button id="scanBackToCameraBtn" class="glass-btn" type="button">📷 Back to camera</button>
+                </div>
+            </div>
+
+            <div id="scanFaces" class="scan-faces" aria-label="Scanned faces (click one to retake it)"></div>
+
+            <p class="scan-hint">
+                Fill the grid with one face and avoid glare. Click a face above to retake it.
+                <button id="scanManualBtn" class="link-btn" type="button">Enter colors manually instead</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- Cube model + solver (cube.js 1.3.2, vendored) -->
+    <script src="vendor/cube.js"></script>
+    <script src="cube-logic.js"></script>
 
     <!-- App logic -->
     <script src="app.js"></script>
+    <script src="scanner.js"></script>
 
 </body>
 </html>
