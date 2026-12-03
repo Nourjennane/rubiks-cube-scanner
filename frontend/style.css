@@ -472,3 +472,20 @@ body.modal-open {
         border-radius: 0;
     }
 }
+
+/* Shown inside the cube card if the viewer cannot load at all */
+.viewer-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    text-align: center;
+    font-size: 0.95rem;
+    opacity: 0.8;
+}
+
+.cube-card {
+    position: relative;
+}

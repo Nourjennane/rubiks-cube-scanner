@@ -9,6 +9,7 @@ End-to-end browser tests for the website (frontend/), using a simulated camera.
 The fake camera replaces getUserMedia with a canvas stream that draws whichever cube face
 the test is "holding up", with per-face lighting differences and pixel noise.
 """
+import io
 import sys
 import time
 
@@ -63,17 +64,30 @@ def check(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + (f"   [{detail}]" if detail and not cond else ""))
 
 
-def new_page(browser, fake_camera=True, **kw):
+def new_page(browser, fake_camera=True, block=(), wait_viewer=True, **kw):
     page = browser.new_page(**kw)
     errors = []
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: m.type == "error" and errors.append(f"console: {m.text}"))
+    for pattern in block:
+        page.route(pattern, lambda route: route.abort())
     if fake_camera:
         page.add_init_script(FAKE_CAMERA)
     page.goto(URL)
-    page.wait_for_function("customElements.get('twisty-player') && window.Cube && window.CubeLogic && window.cubeApp")
+    page.wait_for_function("window.Cube && window.CubeLogic && window.cubeApp")
+    if wait_viewer:
+        page.wait_for_function("!!(window.__twistyStatus && customElements.get('twisty-player'))", timeout=30000)
     page.wait_for_function("document.querySelector('#status').textContent.includes('Solver ready')", timeout=30000)
     return page, errors
+
+
+def cube_pixels(page):
+    """Number of strongly colored (sticker) pixels visible in the cube viewer."""
+    from PIL import Image
+    time.sleep(1.5)  # let the viewer render
+    img = Image.open(io.BytesIO(page.locator("#cube-viewer").screenshot())).convert("RGB")
+    data = img.tobytes()
+    return sum(1 for i in range(0, len(data), 3) if max(data[i:i + 3]) - min(data[i:i + 3]) > 100)
 
 
 def text(page, sel):
@@ -129,6 +143,8 @@ with sync_playwright() as p:
     # 1. Basic page + virtual cube flows ---------------------------------------
     page, errors = new_page(browser)
     check("page loads and solver becomes ready", "Solver ready" in text(page, "#status"))
+    px = cube_pixels(page)
+    check("the cube is visible in the viewer", px > 2000, f"{px} colored pixels, status={page.evaluate('window.__twistyStatus')}")
     page.click("#playBtn")
     check("play without a solution explains why", "No solution" in text(page, "#status"))
     page.click("#scrambleBtn")
@@ -262,6 +278,47 @@ with sync_playwright() as p:
         page.screenshot(path=sys.argv[sys.argv.index("--shots") + 1] + "/phone-scanner.png")
     page.close()
 
+    # 9. 3D library CDN blocked -> bundled copy -----------------------------------
+    page, errors = new_page(browser, block=["**/cdn.cubing.net/**"])
+    status = page.evaluate("window.__twistyStatus")
+    px = cube_pixels(page)
+    check("CDN blocked: viewer falls back to the bundled copy and the cube is visible",
+          status["source"] == "local" and px > 2000, f"status={status} pixels={px}")
+    page.click("#scrambleBtn")
+    page.click("#solveVirtualBtn")
+    page.wait_for_function("document.querySelector('#stepLabel').textContent.startsWith('Step 0')", timeout=20000)
+    check("CDN blocked: scramble + solve still work", solution_solves(page))
+    check("CDN blocked: no errors besides the blocked request",
+          not [e for e in errors if "ERR_FAILED" not in e and "Failed to load resource" not in e], errors)
+    page.close()
+
+    # 10. Nothing can load the viewer -> clear message, app still usable ---------
+    page, errors = new_page(browser, block=["**/cdn.cubing.net/**", "**/vendor/cubing/**"], wait_viewer=False)
+    page.wait_for_selector(".viewer-msg", timeout=30000)
+    check("viewer unavailable: a message replaces the empty box", "couldn't load" in text(page, ".viewer-msg"))
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Solver ready')", timeout=30000)
+    page.click("#playBtn")
+    page.click("#scanBtn")
+    check("viewer unavailable: scanner still opens, no crash", page.is_visible("#scanner") and not [e for e in errors if "pageerror" in e], errors)
+    page.close()
+
+    browser.close()
+
+    # 11. WebGL disabled -> 2D view ---------------------------------------------
+    browser = p.chromium.launch(channel=CHANNEL, headless=True, args=["--disable-webgl", "--disable-webgl2"])
+    page, errors = new_page(browser)
+    status = page.evaluate("window.__twistyStatus")
+    px = cube_pixels(page)
+    check("no WebGL: viewer switches to 2D and the cube is visible",
+          status["visualization"] == "2D" and px > 2000, f"status={status} pixels={px}")
+    page.click("#scrambleBtn")
+    page.click("#solveVirtualBtn")
+    page.wait_for_function("document.querySelector('#stepLabel').textContent.startsWith('Step 0')", timeout=20000)
+    page.click("#nextStepBtn")
+    check("no WebGL: solving and stepping still work", solution_solves(page) and text(page, "#stepLabel").startswith("Step 1"))
+    if "--shots" in sys.argv:
+        page.screenshot(path=sys.argv[sys.argv.index("--shots") + 1] + "/no-webgl.png")
+    page.close()
     browser.close()
 
 failed = [n for n, ok in results if not ok]

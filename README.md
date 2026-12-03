@@ -42,7 +42,8 @@ Runs entirely in the browser:
 | `cube-logic.js` | Validation, color classification, auto-fixing rotated faces and misread stickers |
 | `solver-worker.js` | Kociemba solver in a Web Worker (keeps the page responsive) |
 | `app.js` | 3D cube (Twisty Player), solution playback and stepping |
-| `vendor/` | cube.js 1.3.2 (cube model + solver, MIT) |
+| `twisty-loader.js` | Keeps the viewer working: 2D view without WebGL, bundled copy if the CDN is blocked |
+| `vendor/` | cube.js 1.3.2 (cube model + solver, MIT); cubing.js 0.66.1 Twisty fallback copy (MPL-2.0) |
 
 **Scan pipeline:**
 

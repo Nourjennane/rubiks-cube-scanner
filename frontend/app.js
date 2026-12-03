@@ -307,7 +307,7 @@ playBtn.onclick = () => {
 
   twisty.setAttribute("alg", solutionAlg);
   twisty.jumpToStart?.();
-  twisty.play();
+  twisty.play?.();
 
   playedAlg = solutionAlg;
   stepIndex = solutionMoves.length;

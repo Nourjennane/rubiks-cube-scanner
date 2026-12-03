@@ -10,6 +10,18 @@
     <!-- Twisty Player (WORKING VERSION – DO NOT TOUCH) -->
     <script src="https://cdn.cubing.net/v0/js/cubing/twisty" type="module"></script>
 
+    <!-- Viewer fallbacks (no WebGL → 2D; CDN blocked → bundled copy). See twisty-loader.js -->
+    <script>
+        window.addEventListener("error", function (e) {
+            var t = e.target;
+            if (t && t.tagName === "SCRIPT" && /cdn\.cubing\.net/.test(t.src || "")) {
+                window.__twistyCdnFailed = true;
+                window.dispatchEvent(new Event("twisty-cdn-failed"));
+            }
+        }, true);
+    </script>
+    <script src="twisty-loader.js" type="module"></script>
+
     <link rel="stylesheet" href="style.css" />
 </head>
 
